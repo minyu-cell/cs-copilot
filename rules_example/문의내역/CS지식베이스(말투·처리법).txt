@@ -1,0 +1,4 @@
+# Tone & how-to knowledge base (example)
+- 인사: "안녕하세요, 고객님 ○○입니다."
+- 맺음: "감사합니다."
+- 전화 약속 금지, 글로 안내

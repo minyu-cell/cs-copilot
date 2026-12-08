@@ -1,0 +1,5 @@
+# Confirmed policy (example) — the bot follows these before anything else
+1. 교환·반품 신청 기간: 받은 날부터 7일
+2. 단순 변심 반품비: 왕복 배송비 고객 부담
+3. 파손·불량: 사진 확인 후 새 제품 발송, 비용 없음
+4. 환불·무상·면제를 약속하는 답장은 항상 사람 승인 카드로
