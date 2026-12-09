@@ -57,6 +57,15 @@ CLAUDE_CMD = [CLAUDE_BIN, "-p", "--model", "sonnet", "--no-session-persistence",
               "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--effort", "medium"]
 CLAUDE_CWD = "/tmp/brand_a_cs_draft"
 CLAUDE_TIMEOUT = 600
+
+# Drafter: "claude" (claude -p CLI, default) or "grok" (xAI API over HTTPS).
+# With grok, a failed Grok call falls back to the claude CLI, then codex.
+DRAFTER = os.environ.get("CS_DRAFTER", "claude").strip().lower()
+GROK_BASE_URL = os.environ.get("CS_GROK_BASE_URL", "https://api.x.ai/v1").rstrip("/")
+GROK_MODEL = os.environ.get("CS_GROK_MODEL", "grok-4.7")
+GROK_KEYCHAIN = ("xai-api", "cs-copilot")  # API key: env XAI_API_KEY, else this Keychain item
+GROK_TIMEOUT = 180
+GROK_TEMPERATURE = 0.3
 DRAFT_MAX_PER_CYCLE = 5
 NAVERPAY_MAX_CHARS = 1000
 

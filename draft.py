@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""AI 답변 초안 (claude -p)."""
+"""AI 답변 초안 (claude -p 또는 xAI Grok API, config.DRAFTER)."""
 import datetime as dt
 import json
 import os
@@ -888,7 +888,61 @@ def photo_sandbox_test():
             "rc": res["rc"], "secs": res["secs"], "is_error": res["is_error"], "err": res["err"][:120]}
 
 
+def _grok_key():
+    k = os.environ.get("XAI_API_KEY", "").strip()
+    if k:
+        return k
+    try:
+        svc, acct = config.GROK_KEYCHAIN
+        r = subprocess.run(["security", "find-generic-password", "-s", svc, "-a", acct, "-w"],
+                           capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def call_grok(prompt, tag):
+    """xAI Grok (OpenAI-compatible chat completions). call_claude 와 같은 모양으로 돌려준다. 키는 로그·결과에 남기지 않는다."""
+    import urllib.error
+    import urllib.request
+    t0 = time.time()
+    key = _grok_key()
+    if not key:
+        return {"rc": "nokey", "secs": 0.0, "out": "", "err": "XAI_API_KEY 없음(환경변수 또는 키체인)", "fatal": True, "via": "grok"}
+    body = json.dumps({"model": config.GROK_MODEL, "temperature": config.GROK_TEMPERATURE,
+                       "messages": [{"role": "user", "content": prompt}]}).encode("utf-8")
+    req = urllib.request.Request(config.GROK_BASE_URL + "/chat/completions", data=body, method="POST",
+                                 headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+    rc, out, err = 0, "", ""
+    try:
+        with urllib.request.urlopen(req, timeout=config.GROK_TIMEOUT) as r:
+            j = json.loads(r.read().decode("utf-8"))
+        out = ((j.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    except urllib.error.HTTPError as e:
+        rc, err = e.code, (e.read() or b"").decode("utf-8", "replace")[:300]
+    except Exception as e:
+        rc, err = "error", f"{type(e).__name__}: {e}"[:300]
+    with open(os.path.join(config.RAW, f"draft_{tag}.grok.stdout.txt"), "w", encoding="utf-8") as f:
+        f.write(out)
+    ok = rc == 0 and len(out.strip()) >= 2
+    return {"rc": rc, "secs": round(time.time() - t0, 1), "out": out, "err": err, "fatal": not ok, "via": "grok"}
+
+
 def call_claude(prompt, tag):
+    """초안 모델 호출. config.DRAFTER == "grok" 이면 Grok 먼저, 실패하면 claude CLI → codex 순서로 넘어간다."""
+    grok_err = ""
+    if config.DRAFTER == "grok":
+        g = call_grok(prompt, tag)
+        if not g["fatal"]:
+            return g
+        grok_err = f"grok rc={g['rc']}: {g['err'][:120]}"
+    res = _call_claude_cli(prompt, tag)
+    if grok_err:
+        res["grok_err"] = grok_err
+    return res
+
+
+def _call_claude_cli(prompt, tag):
     env = _claude_env()
     env["CLAUDE_EFFORT"] = "medium"
     os.makedirs(config.CLAUDE_CWD, exist_ok=True)
